@@ -1,0 +1,222 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidTone(tone) {
+      return tone in ['Professional', 'Formal', 'Confident', 'Friendly', 'Creative', 'Executive', 'Entry-Level'];
+    }
+
+    function isValidTemplate(tpl) {
+      return tpl in ['classic', 'modern', 'minimal'];
+    }
+
+    function isValidStatus(status) {
+      return status in ['draft', 'saved', 'applied'];
+    }
+
+    function isValidPlan(plan) {
+      return plan in ['free', 'pro', 'premium'];
+    }
+
+    function isValidStringList(data, key, maxItems) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxItems &&
+        (data[key].size() == 0 || (data[key][0] is string && data[key][0].size() <= 120))
+      );
+    }
+
+    function isValidVersionsList(data) {
+      return !('versions' in data) || (
+        data.versions is list &&
+        data.versions.size() <= 10 &&
+        (data.versions.size() == 0 || data.versions[0] is map)
+      );
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'name', 'email', 'phone', 'location', 'linkedinUrl',
+          'defaultResume', 'defaultExperience', 'defaultSkills', 'defaultEducation',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == request.auth.uid &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        isOptionalString(data, 'phone', 40) &&
+        isOptionalString(data, 'location', 120) &&
+        isOptionalString(data, 'linkedinUrl', 300) &&
+        isOptionalString(data, 'defaultResume', 20000) &&
+        isOptionalString(data, 'defaultExperience', 8000) &&
+        isOptionalString(data, 'defaultSkills', 3000) &&
+        isOptionalString(data, 'defaultEducation', 3000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll(['userId', 'defaultTone', 'defaultTemplate', 'defaultLanguage', 'subscriptionPlan', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'defaultTone', 'defaultTemplate', 'defaultLanguage', 'subscriptionPlan', 'updatedAt']) &&
+        data.userId == request.auth.uid &&
+        data.userId == userId &&
+        isValidId(data.userId) &&
+        isValidTone(data.defaultTone) &&
+        isValidTemplate(data.defaultTemplate) &&
+        data.defaultLanguage is string && data.defaultLanguage.size() >= 2 && data.defaultLanguage.size() <= 40 &&
+        isValidPlan(data.subscriptionPlan) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCoverLetter(data) {
+      return data.keys().hasAll([
+          'userId', 'fullName', 'email', 'jobTitle', 'companyName',
+          'jobDescription', 'generatedContent', 'writingTone', 'templateId',
+          'language', 'status', 'matchScore', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'fullName', 'email', 'phone', 'location', 'jobTitle',
+          'companyName', 'hiringManagerName', 'jobDescription',
+          'professionalExperience', 'skills', 'education', 'resumeContent',
+          'additionalAchievements', 'generatedContent', 'emailVersion',
+          'writingTone', 'templateId', 'language', 'status', 'matchScore',
+          'matchedKeywords', 'missingKeywords', 'versions', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == request.auth.uid &&
+        isValidId(data.userId) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        isOptionalString(data, 'phone', 40) &&
+        isOptionalString(data, 'location', 120) &&
+        data.jobTitle is string && data.jobTitle.size() >= 1 && data.jobTitle.size() <= 160 &&
+        data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160 &&
+        isOptionalString(data, 'hiringManagerName', 120) &&
+        data.jobDescription is string && data.jobDescription.size() >= 1 && data.jobDescription.size() <= 20000 &&
+        isOptionalString(data, 'professionalExperience', 8000) &&
+        isOptionalString(data, 'skills', 3000) &&
+        isOptionalString(data, 'education', 3000) &&
+        isOptionalString(data, 'resumeContent', 25000) &&
+        isOptionalString(data, 'additionalAchievements', 4000) &&
+        data.generatedContent is string && data.generatedContent.size() >= 1 && data.generatedContent.size() <= 15000 &&
+        isOptionalString(data, 'emailVersion', 8000) &&
+        isValidTone(data.writingTone) &&
+        isValidTemplate(data.templateId) &&
+        data.language is string && data.language.size() >= 2 && data.language.size() <= 40 &&
+        isValidStatus(data.status) &&
+        data.matchScore is number && data.matchScore >= 0 && data.matchScore <= 100 &&
+        isValidStringList(data, 'matchedKeywords', 30) &&
+        isValidStringList(data, 'missingKeywords', 30) &&
+        isValidVersionsList(data) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isVerifiedOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isVerifiedOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'email', 'phone', 'location', 'linkedinUrl',
+          'defaultResume', 'defaultExperience', 'defaultSkills', 'defaultEducation', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      match /settings/{settingId} {
+        allow get: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(settingId) &&
+          isVerifiedOwner(userId) &&
+          isValidUserSettings(incoming(), userId) &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) &&
+          isValidId(settingId) &&
+          isVerifiedOwner(userId) &&
+          isValidUserSettings(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'defaultTone', 'defaultTemplate', 'defaultLanguage', 'subscriptionPlan', 'updatedAt'
+          ]) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isValidId(userId) && isValidId(settingId) && isVerifiedOwner(userId);
+      }
+    }
+
+    match /coverLetters/{letterId} {
+      allow get: if isValidId(letterId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(letterId) &&
+        isVerified() &&
+        isValidCoverLetter(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(letterId) &&
+        isVerified() &&
+        isValidCoverLetter(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'email', 'phone', 'location', 'jobTitle', 'companyName',
+            'hiringManagerName', 'jobDescription', 'professionalExperience',
+            'skills', 'education', 'resumeContent', 'additionalAchievements',
+            'generatedContent', 'emailVersion', 'writingTone', 'templateId',
+            'language', 'status', 'matchScore', 'matchedKeywords', 'missingKeywords',
+            'versions', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(letterId) && isVerified() && existing().userId == request.auth.uid;
+    }
+  }
+}
