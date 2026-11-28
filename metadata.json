@@ -2,5 +2,7 @@
   "name": "AI Cover Letter Generator",
   "description": "Generate personalized, ATS-friendly cover letters from your resume and target job description in seconds, with AI resume matching, tone controls, inline editing, and instant PDF/DOCX export.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
